@@ -128,7 +128,7 @@ List<example_table> rows = dbConnector.QueryBuilder().Build(query => query
 ).ToList<example_table>();
 ```
 
-#### Iterate()
+### Iterate()
 The Iterate() function will iterate over all rows of the table by using the provided column as the AutoIncrement ID column, for incremental retrieval. LIMIT-OFFSET could be used for this operation, but the performance quickly degrades over large results.
 
 ```csharp
