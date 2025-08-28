@@ -1,10 +1,16 @@
-# Dependencies Setup
+# Namespace Imports
+
 ```csharp
-// Main QueryBuilding Namespace. May not be needed for very basic operations.
+// Main QueryBuilding Namespace - Required for advanced operations
 using Unleasharp.DB.Base.QueryBuilding;
-// Specific QueryBuilder implementation. Change this to the desired database engine.
-using Unleasharp.DB.SQLite;
+
+// Specific database engine implementation
+using Unleasharp.DB.SQLite;  // For SQLite
+// using Unleasharp.DB.MySQL;  // For MySQL  
+// using Unleasharp.DB.PostgreSQL;  // For PostgreSQL
 ```
+
+> 📝 **Note**: The `QueryBuilding` namespace is only required for advanced operations. Basic functionality works without it.
 
 # Connection Setup
 
@@ -23,28 +29,38 @@ ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;V
 ConnectorManager dbConnector = new ConnectorManager(
     new MySqlConnectionStringBuilder("Server=localhost;Database=unleasharp;Uid=unleasharp;Pwd=unleasharp;")
 );
+
+// PostgreSQL example
+ConnectorManager dbConnector = new ConnectorManager(
+    new NpgsqlConnectionStringBuilder("Host=localhost;Port=5432;Database=unleasharp;Username=unleasharp;Password=unleasharp;")
+);
 ```
 
 ## Advanced Setup with Fluent Configuration
 ```csharp
 ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;Version=3;")
-    // The connections will be automatically recicled after the specified interval time
-    // You can disable this mecanism if the lifespan of the application is not a problem
+    // Automatic connection recycling (recommended for long-running applications)
     .WithAutomaticConnectionRenewal(true)
-    // Set the automatic connection renewal interval, 900 seconds by default
+    
+    // Set automatic connection renewal interval (default: 900 seconds)
     .WithAutomaticConnectionRenewalInterval(TimeSpan.FromHours(1))
-    // Action to invoke when an exception happens when executing a query
-    .WithOnQueryExceptionAction((query, ex) => Console.WriteLine(
-        $"Exception executing query: {query.QueryRenderedString}\nException message:\n{ex.Message}")
-    )
-    // Action to invoke BEFORE executing a query
-    .WithBeforeQueryExecutionAction((query) => Console.WriteLine(
-        $"Preparing query for execute: {query.Render()}")
-    )
-    // Action to invoke AFTER executing a query (even when an exception happened)
-    .WithAfterQueryExecutionAction((query) => Console.WriteLine(
-        $"Executed query: {query.QueryRenderedString}")
-    )
+    
+    // Exception handling callback
+    .WithOnQueryExceptionAction((query, ex) => {
+        Console.WriteLine($"Exception executing query: {query.QueryRenderedString}");
+        Console.WriteLine($"Exception message: {ex.Message}");
+        // Log to your preferred logging framework
+    })
+    
+    // Pre-execution callback
+    .WithBeforeQueryExecutionAction((query) => {
+        Console.WriteLine($"Preparing query for execution: {query.Render()}");
+    })
+    
+    // Post-execution callback (even on exceptions)
+    .WithAfterQueryExecutionAction((query) => {
+        Console.WriteLine($"Executed query: {query.QueryRenderedString}");
+    })
 ;
 ```
 
@@ -70,7 +86,7 @@ ConnectorManager dbConnector = new ConnectorManager(new NpgsqlDataSourceBuilder(
 dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).Execute();
 ```
 
-> Note: When creating the Enum type using the previous method, given Enum will not be mapped to PostgreSQL Enum in the ConnectorManager, it will require re-instantiating it or resetting the application.
+> ⚠️ **Note**: When creating the Enum type using the previous method, given Enum will not be mapped to PostgreSQL Enum in the ConnectorManager, it will require re-instantiating it or resetting the application. A future workaround should improve this behaviour.
 
 # Data Mapping
 
@@ -96,9 +112,9 @@ public class example_table {
 }
 ```
 
-This data mapping class is poorly defined and is not recommended, however, it can be useful when just looking to cache data quickly without modifying the current class structure.
+> ⚠️ **Warning**: This approach is not recommended for production use as it's fragile to column name changes.
 
-## Annotated classes
+## Annotated Classes (Recommended)
 There is a set of Attributes that can be applied to both the table class and the column properties to have a better definition of the table.
 
 ```csharp
@@ -137,10 +153,9 @@ public class ExampleTable {
 }
 ```
 
-
 ## Enum Value Handling
 
-> Note: Database engines treat enum values starting from 1, while C# enums start from 0. We highly encourage to use a `NONE` value as the first enum member, but setting the first C# enum value to 1 works too.
+> 📝 **Note**: Database engines treat enum values starting from 1, while C# enums start from 0. The `[Description]` attribute maps C# enum values to their database string representations.
 
 ### NONE as First Value
 ```csharp
@@ -170,37 +185,48 @@ The `[Description]` attribute maps the C# enum value to its database string repr
 Although basic, tables can be created using Unleasharp.DB. It even handles some special fields like PostgreSQL Enums, but as stated before, in a very basic way, so use with caution. Unleasharp.DB should not be used to provide a consistent DB structure, we highly recommend to define the database structure first and the table classes afterhand.
 
 ## Create Table
-Creating a table requires you to define a table as an annotated class.
+Creating tables requires annotated classes:
 
 ```csharp
 dbConnector.QueryBuilder().Build(query => query.Create<ExampleTable>()).Execute();
 ```
 
 ## Drop Table
-As Unleasharp.DB does not aim to provide full support for migrations or structure management on a complete basis, table dropping is not supported, but it may change in the future.
+As Unleasharp.DB does not aim to provide full support for migrations or structure management on a complete basis, table dropping is not supported yet, but this feature may be added in future versions.
 
 ## Database-Specific Operations
 
-### Create Enum Types
-As stated before, PostgreSQL requires special setup when performing operations with Enums. To create an Enum in PostgreSQL, the method CreateEnumType<T>() can be used.
+### PostgreSQL Enum Types
+PostgreSQL requires special configuration for enum types:
 
 ```csharp
+// Custom PostgreSQL constructor with enum mapping
+ConnectorManager dbConnector = new ConnectorManager(
+    new NpgsqlDataSourceBuilder(
+        "Host=localhost;Port=5432;Database=unleasharp;Username=unleasharp;Password=unleasharp;"
+    ))
+
+    // Map C# Enum to PostgreSQL Enum type
+    .WithMappedEnum<EnumExample>()
+;
+
 // Create the PostgreSQL Enum type based on the C# Enum type if it doesn't exist already
 dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).Execute();
 ```
 
-
 # Query Building
 
 ## Syntax
-The query syntax is very simple, and should follow the same syntax as building a plan SQL query using any database engine (SELECT, FROM, WHERE...). Depending on the type of query to be performed, the results could either be a boolean (when deleting data), a numeric value (long, integer, to retrieve the ID of the newly created row, or the number of affected rows by a delete query), or a set of rows (when performing a select).
+The query syntax follows standard SQL patterns:
+- SELECT, FROM, WHERE clauses work as expected
+- Results can be boolean (DELETE), numeric (INSERT/UPDATE), or row sets (SELECT)
 
 However, we need first to learn a few key elements to perform queries using Unleasharp.DB.
 
-> Note: Right now only data retrieval is supported as a result, but more return types will be supported in the future.
+> ⚠️ **Note**: Right now only data retrieval is supported as a result, but more return types will be supported in the future.
 
-## Query Expressions
-In order to build future-proof queries that rely on class entries instead of strings to define the queries, the usage of Query Expressions is recommended. Query Expressions are used to select a field/property on a query operator, if that field/property gets modified by modifying the Column attribute, the query will automatically get adjusted without the need to change the code. Query Expressions are accepted by the following query operations:
+## Query Expressions - Best Practice
+In order to build future-proof queries that rely on class entries instead of strings to define the queries, the usage of Query Expressions is recommended. Query Expressions are used to select a field/property on a query operator, if that field/property gets modified by modifying the Column attribute, the query will automatically get adjusted without the need to change the code. Query Expressions are accepted by the following query operations.
 
  * Select
  * Join
@@ -208,6 +234,8 @@ In order to build future-proof queries that rely on class entries instead of str
  * Set
  * GroupBy
  * OrderBy
+
+Query expressions provide type safety and automatic maintenance:
 
 ```csharp
 new Query()
@@ -218,6 +246,8 @@ new Query()
     .Update()
 ;
 ```
+
+> ✅ **Recommendation**: Use Query Expressions instead of string literals for better maintainability and refactoring support.
 
 ## QueryBuilder
 The QueryBuilder does not really perform the query building but holds an active query and the DB connection, and acts as bridge between the Query and the database engine. There are multiple ways to build queries:
@@ -233,7 +263,7 @@ Query query = new Query()
 QueryBuilder builder = dbConnector.QueryBuilder(query);
 ```
 
-### Built-in Build one-liner
+### Built-in Build Method (Recommended)
 ```csharp
 QueryBuilder builder = dbConnector.QueryBuilder().Build(query => query
     .Select()
@@ -266,11 +296,12 @@ example_table row = builder.FirstOrDefault<example_table>();
 ```
 
 ### After-query Data
-There are a set of interesting properties for the QueryBuilder after a query has been executed, which can be useful in a variety of scenarios.
+After execution, the QueryBuilder provides these useful properties:
 
 ```csharp
 QueryBuilder builder = dbConnector.QueryBuilder();
-[...]
+// ... execute query ...
+
 builder.AffectedRows; // [int]       Useful when deleting or updating.
 builder.TotalCount;   // [int]       Available when performing a Select COUNT() query.
 builder.Result;       // [DataTable] Data retrieved by a Select query. Not intended to be accessed directly.
@@ -365,7 +396,7 @@ dbConnector.QueryBuilder().Build(query => query
 ).Execute();
 ```
 
-> Note: Don't mix identified rows with identifier-less. If there is a property set as primary key, you can't insert rows in the same batch that have that property set (id = 1) and not set (id = null). Well, you actually can, but engines like PostgreSQL will gracefully fail to do so.
+> ⚠️ **Important**: Don't mix rows with and without primary key values in the same batch. This could cause database engine failures.
 
 ```csharp
 dbConnector.QueryBuilder().Build(query => query
