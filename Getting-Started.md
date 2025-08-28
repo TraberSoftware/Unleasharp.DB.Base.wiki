@@ -1,0 +1,365 @@
+# Main dependencies
+```csharp
+// Main QueryBuilding Namespace. May not be needed for very basic operations.
+using Unleasharp.DB.Base.QueryBuilding;
+// Specific QueryBuilder implementation. Change this to the desired database engine.
+using Unleasharp.DB.SQLite;
+```
+
+# Connection Setup
+
+The ConnectorManager follows the same Fluent principles as the QueryBuilder and the Query classes. There are multiple ways to initialize the ConnectorManager.
+
+## Basic Setup
+
+```csharp
+// Initialize database connection
+ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;Version=3;");
+```
+
+## Advanced setup using database-specific ConnectionStringBuilder
+```csharp
+// MySQL example
+ConnectorManager dbConnector = new ConnectorManager(
+    new MySqlConnectionStringBuilder("Server=localhost;Database=unleasharp;Uid=unleasharp;Pwd=unleasharp;")
+);
+```
+
+## Advanced setup with Fluent Configuration
+```csharp
+ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;Version=3;")
+    // The connections will be automatically recicled after the specified interval time
+    // You can disable this mecanism if the lifespan of the application is not a problem
+    .WithAutomaticConnectionRenewal(true)
+    // Set the automatic connection renewal interval, 900 seconds by default
+    .WithAutomaticConnectionRenewalInterval(TimeSpan.FromHours(1))
+    // Action to invoke when an exception happens when executing a query
+    .WithOnQueryExceptionAction    ((query, ex) => Console.WriteLine($"Exception executing query:   {query.QueryRenderedString}\nException message:\n{ex.Message}"))
+    // Action to invoke BEFORE executing a query
+    .WithBeforeQueryExecutionAction((query)     => Console.WriteLine($"Preparing query for execute: {query.Render()}"))
+    // Action to invoke AFTER executing a query (even when an exception happened)
+    .WithAfterQueryExecutionAction ((query)     => Console.WriteLine($"Executed query:              {query.QueryRenderedString}"));
+```
+
+## Special configurations
+
+### PostgreSQL
+PostgreSQL requires special configuration when performing operations with Enums. In PostgreSQL, Enums can be defined as a specific type. This requires creating the Enum type first in PostgreSQL, which can be done with Unleasharp.DB, but also requires to Map first the C# Enum to the PostgreSQL Enum before creating the database connection.
+
+```csharp
+// Custom PostgreSQL constructor
+ConnectorManager dbConnector = new ConnectorManager(new NpgsqlDataSourceBuilder("Host=localhost;Port=5432;Database=unleasharp;Username=unleasharp;Password=unleasharp;Include Error Detail=true"))
+    // Built-in way to map C# Enum types to PostgreSQL Enums. It does automatically name the Enum the same way as the C# Enum, but lowercase
+    .WithMappedEnum<EnumExample>()
+    // Use PostgreSQL DataSourceBuilder to add the C# Enum using MapEnum<T>()
+    .WithDataSourceBuilderSetup(sourceBuilder => {
+        sourceBuilder.MapEnum<EnumExample>("enumexample");
+    })
+;
+
+// Create the PostgreSQL Enum type based on the C# Enum type if it doesn't exist already
+dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).Execute();
+```
+
+_**Note:** When creating the Enum type using the previous method, given Enum will not be mapped to PostgreSQL Enum in the ConnectorManager, it will require re-instantiating it or resetting the application._
+
+# Data Mapping
+
+One of the basics to start performing operations with the database is mapping the data. Unleasharp.DB handles data serialization to C# classes, but requires to setup previously the data structure of the classes for a better mapping.
+
+## Fields vs Properties
+While most of the ORMs out there require you to use Properties when defining the data classes, Unleasharp.DB does not. Fields can be used as long as there are correctly defined by either the Field name or the Column Attribute. However, we highly encourage to use Properties when possible.
+
+## Simple classes
+This is the most simple way to define a database table as a class. It will be a 1:1 representation of the table:
+ * The class name is the table name.
+ * The field name is the column name.
+
+```csharp
+public class example_table {
+    public long?        id          { get; set; }
+    public string       _mediumtext { get; set; }
+    public string       _longtext   { get; set; }
+    public string       _json       { get; set; }
+    public byte[]       _longblob   { get; set; }
+    public EnumExample? _enum       { get; set; }
+    public string       _varchar    { get; set; }
+}
+```
+
+This data mapping class is poorly defined and is not recommended, however, it can be useful when just looking to cache data quickly without modifying the current class structure.
+
+## Annotated classes
+There is a set of Attributes that can be applied to both the table class and the column properties to have a better definition of the table.
+
+```csharp
+[Table("example_table")]
+[PrimaryKey("id")]
+[UniqueKey("id", "id", "_enum")]
+public class ExampleTable {
+    [Column("id", ColumnDataType.UInt64, Unsigned = true, PrimaryKey = true, AutoIncrement = true, NotNull = true)]
+    public long? Id {
+        get; set;
+    }
+    [Column("_mediumtext", ColumnDataType.Text)]
+    public string MediumText {
+        get; set;
+    }
+    [Column("_longtext", ColumnDataType.Text)]
+    public string Longtext {
+        get; set;
+    }
+    [Column("_json", ColumnDataType.Json)]
+    public string Json {
+        get; set;
+    }
+    [Column("_longblob", ColumnDataType.Binary)]
+    public byte[] CustomFieldName {
+        get; set;
+    }
+    [Column("_enum", ColumnDataType.Enum)]
+    public EnumExample? Enum {
+        get; set;
+    }
+    [Column("_varchar", "varchar", Length = 255)]
+    public string Varchar {
+        get; set;
+    }
+}
+```
+
+# Table Operations
+
+Although basic, tables can be created using Unleasharp.DB. It even handles some special fields like PostgreSQL Enums, but as stated before, in a very basic way, so use with caution. Unleasharp.DB should not be used to provide a consistent DB structure, we highly recommend to define the database structure first and the table classes afterhand.
+
+## Create Table
+Creating a table requires you to define a table as an annotated class.
+
+```csharp
+dbConnector.QueryBuilder().Build(query => query.Create<ExampleTable>()).Execute();
+```
+
+## Drop Table
+As Unleasharp.DB does not aim to provide full support for migrations or structure management on a complete basis, table dropping is not supported, but it may change in the future.
+
+# Query Building
+
+## Syntax
+The query syntax is very simple, and should follow the same syntax as building a plan SQL query using any database engine (SELECT, FROM, WHERE...). Depending on the type of query to be performed, the results could either be a boolean (when deleting data), a numeric value (long, integer, to retrieve the ID of the newly created row, or the number of affected rows by a delete query), or a set of rows (when performing a select).
+
+_**Note:** Right now only data retrieval is supported as a result, but more return types will be supported in the future._
+
+However, we need first to learn a few key elements to perform queries using Unleasharp.DB.
+
+## Query Expressions
+In order to build future-proof queries that rely on class entries instead of strings to define the queries, the usage of Query Expressions is recommended. Query Expressions are used to select a field/property on a query operator, if that field/property gets modified by modifying the Column attribute, the query will automatically get adjusted without the need to change the code. Query Expressions are accepted by the following query operations:
+
+ * Select
+ * Join
+ * Where, WhereIn, WhereLike
+ * Set
+ * GroupBy
+ * OrderBy
+
+```csharp
+new Query()
+    .From <ExampleTable>()
+    .Set  <ExampleTable>((row) => row.MediumText,      "Edited medium text")
+    .Set  <ExampleTable>((row) => row.Longtext,        "Edited long text")
+    .Where<ExampleTable>((row) => row.Id,              row.Id)
+    .Update()
+;
+```
+
+## QueryBuilder
+The QueryBuilder does not really perform the query building but holds an active query and the DB connection, and acts as bridge between the Query and the database engine. There are multiple ways to build queries:
+
+### Standalone Query
+```csharp
+Query query = new Query()
+    .Select()
+    .From<ExampleTable>()
+    .OrderBy("id", OrderDirection.DESC)
+    .Limit(1)
+;
+QueryBuilder builder = dbConnector.QueryBuilder(query);
+```
+
+### Built-in Build one-liner
+```csharp
+QueryBuilder builder = dbConnector.QueryBuilder().Build(query => query
+    .Select()
+    .From<example_table>()
+    .OrderBy("id", OrderDirection.DESC)
+    .Limit(1)
+);
+```
+
+With the QueryBuilder setup with an active query, you can then retrieve the results or execute the query.
+```csharp
+QueryBuilder builder = dbConnector.QueryBuilder().Build(query => query
+    .Delete()
+    .From<example_table>()
+    .OrderBy("id", OrderDirection.DESC)
+    .Limit(1)
+);
+builder.Execute();
+bool success = builer.AffectedRows > 0;
+```
+
+```csharp
+QueryBuilder builder = dbConnector.QueryBuilder().Build(query => query
+    .Select()
+    .From<example_table>()
+    .OrderBy("id", OrderDirection.DESC)
+    .Limit(1)
+);
+example_table row = builder.FirstOrDefault<example_table>();
+```
+
+### After-query Data
+There are a set of interesting properties for the QueryBuilder after a query has been executed, which can be useful in a variety of scenarios.
+
+```csharp
+QueryBuilder builder = dbConnector.QueryBuilder();
+[...]
+builder.AffectedRows; // [int]       Useful when deleting or updating.
+builder.TotalCount;   // [int]       Available when performing a Select COUNT() query.
+builder.Result;       // [DataTable] Data retrieved by a Select query. Not intended to be accessed directly.
+builder.ScalarValue;  // [object]    Available when using ExecuteScalar() or on a regular Select by retrieving the first column of the first row of the resultset.
+```
+
+## Operations
+
+### Select
+Depending on how you want to iterate over the data results, there are a few operations available to retrieve them.
+
+#### FirstOrDefault()
+Retrieves the first result of the query.
+
+```csharp
+// Select first row with ordering
+ExampleTable row = dbConnector.QueryBuilder().Build(query => query 
+    .Select()
+    .From<ExampleTable>()
+    .OrderBy("id", OrderDirection.DESC)
+    .Limit(1)
+).FirstOrDefault<ExampleTable>();
+```
+
+#### AsEnumerable()
+```csharp
+foreach (ExampleTable row in dbConnector.QueryBuilder().Build(query => query
+    .Select()
+    .From<ExampleTable>()
+    .Limit(10)
+).AsEnumerable<ExampleTable>()) {
+    // Do something with row
+}
+```
+
+
+#### ToList()
+```csharp
+List<example_table> rows = dbConnector.QueryBuilder().Build(query => query
+    .Select()
+    .From("example_table")
+    .OrderBy("id", OrderDirection.DESC)
+).ToList<example_table>();
+```
+
+#### Iterate()
+The Iterate() function will iterate over all rows of the table by using the provided column as the AutoIncrement ID column, for incremental retrieval. LIMIT-OFFSET could be used for this operation, but the performance quickly degrades over large results.
+
+```csharp
+foreach (ExampleTable row in dbConnector.QueryBuilder().Iterate<ExampleTable>("id")) {
+    // Do something with row
+}
+```
+
+### Insert
+#### Single row
+
+```csharp
+dbConnector.QueryBuilder().Build(query => query
+    .Insert()
+    .Into<ExampleTable>()
+    .Value(new ExampleTable {
+        MediumText = "Medium text example value",
+        Enum       = EnumExample.N
+    })
+).Execute();
+```
+
+#### Multiple row
+
+You can either call Value() multiple times or call Values() and provide multiple values at the same time, or call both!
+
+```csharp
+dbConnector.QueryBuilder().Build(query => query
+    .Into<ExampleTable>()
+    .Value(new ExampleTable {
+        MediumText = "Medium text example value",
+        Enum       = EnumExample.N
+    })
+    .Values(new List<ExampleTable> {
+        new ExampleTable {
+            Json            = @"{""sample_json_field"": ""sample_json_value""}",
+            Enum            = EnumExample.Y,
+            CustomFieldName = new byte[8] { 81,47,15,21,12,16,23,39 }
+        },
+        new ExampleTable {
+            Longtext = "Long text example value",
+            Enum     = EnumExample.N
+        }
+    })
+    .Insert()
+).Execute();
+```
+
+_**Note:** Don't mix identified rows with identifier-less. If there is a property set as primary key, you can't insert rows in the same batch that have that property set (id = 1) and not set (id = null). Well, you actually can, but engines like PostgreSQL will gracefully fail to do so._
+
+```csharp
+dbConnector.QueryBuilder().Build(query => query
+    .Into<ExampleTable>()
+    .Values(new List<ExampleTable> {
+        new ExampleTable {
+            Json            = @"{""sample_json_field"": ""sample_json_value""}",
+            Enum            = EnumExample.Y,
+            CustomFieldName = new byte[8] { 81,47,15,21,12,16,23,39 }
+        },
+        new ExampleTable {
+            Id       = 1 // DON'T DO THIS!
+            Longtext = "Long text example value",
+            Enum     = EnumExample.N
+        }
+    })
+    .Insert()
+).Execute();
+```
+
+### Update
+```csharp
+// Update a specific row using query Expressions
+dbConnector.QueryBuilder().Build(query => query
+    .From <ExampleTable>()
+    .Set  <ExampleTable>((row) => row.MediumText,      "Edited medium text")
+    .Set  <ExampleTable>((row) => row.Longtext,        "Edited long text")
+    .Set  <ExampleTable>((row) => row.Json,            @"{""json_field"": ""json_edited_value""}")
+    .Set  <ExampleTable>((row) => row.CustomFieldName, new byte[8] { 12, 13, 14, 15, 12, 13, 14, 15 })
+    .Set  <ExampleTable>((row) => row.Enum,            EnumExample.N)
+    .Set  <ExampleTable>((row) => row.Varchar,         "Edited varchar")
+    .Where<ExampleTable>((row) => row.Id,              row.Id)
+    .Update()
+).Execute();
+```
+
+### Delete
+```csharp
+// Delete a specific row using query Expressions
+dbConnector.QueryBuilder().Build(query => query
+    .From <ExampleTable>()
+    .Where<ExampleTable>((row) => row.Id, row.Id)
+    .Delete()
+).Execute();
+```
