@@ -153,6 +153,31 @@ public class ExampleTable {
 }
 ```
 
+## Joined Tables
+When performing a Join between two or more tables, the results can be either retrieved in a Tuple or in a single Class that holds all the fields retrieved by the query. The following sample class provides the syntax to define a joined table for this purpose.
+
+```csharp
+public class JoinedTable {
+    [Column(typeof(ExampleTable), nameof(ExampleTable.Id))]
+    public long? Id {
+        get; set;
+    }
+    [Column(typeof(ExampleTable), nameof(ExampleTable.MediumText))]
+    public string MediumText {
+        get; set;
+    }
+    [Column(typeof(ExampleTable), nameof(ExampleTable.Varchar))]
+    public string Varchar {
+        get; set;
+    }
+
+    [Column(typeof(ChildTable), nameof(ChildTable.ParentId))]
+    public long? ParentId { get; set; }
+    [Column(typeof(ChildTable), nameof(ChildTable.ExampleField))]
+    public string ExampleField { get; set; }
+}
+```
+
 ## Enum Value Handling
 
 > 📝 **Note**: Database engines treat enum values starting from 1, while C# enums start from 0. The `[Description]` attribute maps C# enum values to their database string representations.
@@ -354,6 +379,49 @@ The Iterate() function will iterate over all rows of the table by using the prov
 foreach (ExampleTable row in dbConnector.QueryBuilder().Iterate<ExampleTable>("id")) {
     // Do something with row
 }
+```
+
+#### Select Join Results
+When performing a Select with Join operations, the results come from more than one table, but classes are mapped to single tables. In order to serialize the data, you can either create a Joined Table (see [Joined Tables](##Joined-Tables) section) or return a Tuple with the table types for each joined table. This applies to all data-retrieval select operations defined previously.
+
+> 📝 **Note**: The `Tuple` Type can take up to 8 types, and while ValueTuple can provide support for more than 8 returning values, there is no plan to support it.
+
+```csharp
+// Select single row as joined type
+JoinedTable row = dbConnector.QueryBuilder().Build(query => query
+    .Select<ExampleTable>()
+    .Select<ChildTable>()
+    .From<ExampleTable>()
+    .Join<ChildTable, ExampleTable>(
+        child  => child.ParentId,
+        parent => parent.Id
+    )
+    .OrderBy<ExampleTable>(
+        row => row.Id,
+        OrderDirection.DESC
+    )
+    .Limit(1)
+    .Select()
+).FirstOrDefault<JoinedTable>();
+```
+
+```csharp
+// Select single row as a class tuple
+Tuple<ExampleTable, ChildTable> joinedTypeRow = dbConnector.QueryBuilder().Build(query => query
+    .Select<ExampleTable>()
+    .Select<ChildTable>()
+    .From<ExampleTable>()
+    .Join<ChildTable, ExampleTable>(
+        child  => child.ParentId,
+        parent => parent.Id
+    )
+    .OrderBy<ExampleTable>(
+        row => row.Id,
+        OrderDirection.DESC
+    )
+    .Limit(1)
+    .Select()
+).FirstOrDefault<ExampleTable, ChildTable>();
 ```
 
 ### Insert
