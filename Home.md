@@ -17,8 +17,8 @@ The Unleasharp.DB QueryBuilder library provides a fluent API for building and ex
 ```csharp
 var db  = new ConnectorManager("Data Source=unleasharp.db;Version=3;")
 var row = db.QueryBuilder().Build(query => query
-    .From<example_table>()
-    .OrderBy<example_table>(row => row.id, OrderDirection.DESC)
+    .From<ExampleTable>()
+    .OrderBy<ExampleTable>(row => row.Id, OrderDirection.DESC)
     .Limit(1)
     .Select()
 ).FirstOrDefault<ExampleTable>();
