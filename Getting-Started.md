@@ -1,4 +1,4 @@
-# Main dependencies
+# Dependencies Setup
 ```csharp
 // Main QueryBuilding Namespace. May not be needed for very basic operations.
 using Unleasharp.DB.Base.QueryBuilding;
@@ -17,7 +17,7 @@ The ConnectorManager follows the same Fluent principles as the QueryBuilder and 
 ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;Version=3;");
 ```
 
-## Advanced setup using database-specific ConnectionStringBuilder
+## Advanced Setup using database-specific ConnectionStringBuilder
 ```csharp
 // MySQL example
 ConnectorManager dbConnector = new ConnectorManager(
@@ -25,7 +25,7 @@ ConnectorManager dbConnector = new ConnectorManager(
 );
 ```
 
-## Advanced setup with Fluent Configuration
+## Advanced Setup with Fluent Configuration
 ```csharp
 ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;Version=3;")
     // The connections will be automatically recicled after the specified interval time
@@ -41,7 +41,7 @@ ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;V
     .WithAfterQueryExecutionAction ((query)     => Console.WriteLine($"Executed query:              {query.QueryRenderedString}"));
 ```
 
-## Special configurations
+## Special Configurations
 
 ### PostgreSQL
 PostgreSQL requires special configuration when performing operations with Enums. In PostgreSQL, Enums can be defined as a specific type. This requires creating the Enum type first in PostgreSQL, which can be done with Unleasharp.DB, but also requires to Map first the C# Enum to the PostgreSQL Enum before creating the database connection.
