@@ -1,6 +1,4 @@
-# Query Building
-
-## Syntax
+# Syntax
 The query syntax follows standard SQL patterns:
 - SELECT, FROM, WHERE clauses work as expected
 - Results can be boolean (DELETE), numeric (INSERT/UPDATE), or row sets (SELECT)
@@ -9,7 +7,7 @@ However, we need first to learn a few key elements to perform queries using Unle
 
 > ⚠️ **Note**: Right now only data retrieval is supported as a result, but more return types will be supported in the future.
 
-## Query Expressions - Best Practice
+# Query Expressions - Best Practice
 In order to build future-proof queries that rely on class entries instead of strings to define the queries, the usage of Query Expressions is recommended. Query Expressions are used to select a field/property on a query operator, if that field/property gets modified by modifying the Column attribute, the query will automatically get adjusted without the need to change the code. Query Expressions are accepted by the following query operations.
 
  * Select
@@ -33,10 +31,10 @@ new Query()
 
 > ✅ **Recommendation**: Use Query Expressions instead of string literals for better maintainability and refactoring support.
 
-## QueryBuilder
+# QueryBuilder
 The QueryBuilder does not really perform the query building but holds an active query and the DB connection, and acts as bridge between the Query and the database engine. There are multiple ways to build queries:
 
-### Standalone Query
+## Standalone Query
 ```csharp
 Query query = new Query()
     .Select()
@@ -47,7 +45,7 @@ Query query = new Query()
 QueryBuilder builder = dbConnector.QueryBuilder(query);
 ```
 
-### Built-in Build Method (Recommended)
+## Built-in Build Method (Recommended)
 ```csharp
 QueryBuilder builder = dbConnector.QueryBuilder().Build(query => query
     .Select()
@@ -92,6 +90,7 @@ builder.Result;       // [DataTable] Data retrieved by a Select query. Not inten
 builder.ScalarValue;  // [object]    Available when using ExecuteScalar() or on a regular Select by retrieving the first column of the first row of the resultset.
 ```
 
+# Database Operations
 ## Select
 Depending on how you want to iterate over the data results, there are a few operations available to retrieve them.
 
