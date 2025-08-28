@@ -340,7 +340,7 @@ dbConnector.QueryBuilder().Build(query => query
 
 ### Update
 ```csharp
-// Update a specific row using query Expressions
+// Update a specific row using Query Expressions
 dbConnector.QueryBuilder().Build(query => query
     .From <ExampleTable>()
     .Set  <ExampleTable>((row) => row.MediumText,      "Edited medium text")
@@ -356,7 +356,7 @@ dbConnector.QueryBuilder().Build(query => query
 
 ### Delete
 ```csharp
-// Delete a specific row using query Expressions
+// Delete a specific row using Query Expressions
 dbConnector.QueryBuilder().Build(query => query
     .From <ExampleTable>()
     .Where<ExampleTable>((row) => row.Id, row.Id)
