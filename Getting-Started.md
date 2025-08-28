@@ -34,11 +34,18 @@ ConnectorManager dbConnector = new ConnectorManager("Data Source=unleasharp.db;V
     // Set the automatic connection renewal interval, 900 seconds by default
     .WithAutomaticConnectionRenewalInterval(TimeSpan.FromHours(1))
     // Action to invoke when an exception happens when executing a query
-    .WithOnQueryExceptionAction    ((query, ex) => Console.WriteLine($"Exception executing query:   {query.QueryRenderedString}\nException message:\n{ex.Message}"))
+    .WithOnQueryExceptionAction((query, ex) => Console.WriteLine(
+        $"Exception executing query: {query.QueryRenderedString}\nException message:\n{ex.Message}")
+    )
     // Action to invoke BEFORE executing a query
-    .WithBeforeQueryExecutionAction((query)     => Console.WriteLine($"Preparing query for execute: {query.Render()}"))
+    .WithBeforeQueryExecutionAction((query) => Console.WriteLine(
+        $"Preparing query for execute: {query.Render()}")
+    )
     // Action to invoke AFTER executing a query (even when an exception happened)
-    .WithAfterQueryExecutionAction ((query)     => Console.WriteLine($"Executed query:              {query.QueryRenderedString}"));
+    .WithAfterQueryExecutionAction((query) => Console.WriteLine(
+        $"Executed query: {query.QueryRenderedString}")
+    )
+;
 ```
 
 ## Special Configurations
@@ -48,7 +55,9 @@ PostgreSQL requires special configuration when performing operations with Enums.
 
 ```csharp
 // Custom PostgreSQL constructor
-ConnectorManager dbConnector = new ConnectorManager(new NpgsqlDataSourceBuilder("Host=localhost;Port=5432;Database=unleasharp;Username=unleasharp;Password=unleasharp;Include Error Detail=true"))
+ConnectorManager dbConnector = new ConnectorManager(new NpgsqlDataSourceBuilder(
+        "Host=localhost;Port=5432;Database=unleasharp;Username=unleasharp;Password=unleasharp;Include Error Detail=true"
+    ))
     // Built-in way to map C# Enum types to PostgreSQL Enums. It does automatically name the Enum the same way as the C# Enum, but lowercase
     .WithMappedEnum<EnumExample>()
     // Use PostgreSQL DataSourceBuilder to add the C# Enum using MapEnum<T>()
@@ -141,6 +150,17 @@ dbConnector.QueryBuilder().Build(query => query.Create<ExampleTable>()).Execute(
 
 ## Drop Table
 As Unleasharp.DB does not aim to provide full support for migrations or structure management on a complete basis, table dropping is not supported, but it may change in the future.
+
+## Database-Specific Operations
+
+### Create Enum Types
+As stated before, PostgreSQL requires special setup when performing operations with Enums. To create an Enum in PostgreSQL, the method CreateEnumType<T>() can be used.
+
+```csharp
+// Create the PostgreSQL Enum type based on the C# Enum type if it doesn't exist already
+dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).Execute();
+```
+
 
 # Query Building
 
