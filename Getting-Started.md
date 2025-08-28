@@ -70,7 +70,7 @@ ConnectorManager dbConnector = new ConnectorManager(new NpgsqlDataSourceBuilder(
 dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).Execute();
 ```
 
-_**Note:** When creating the Enum type using the previous method, given Enum will not be mapped to PostgreSQL Enum in the ConnectorManager, it will require re-instantiating it or resetting the application._
+> Note: When creating the Enum type using the previous method, given Enum will not be mapped to PostgreSQL Enum in the ConnectorManager, it will require re-instantiating it or resetting the application.
 
 # Data Mapping
 
@@ -137,6 +137,34 @@ public class ExampleTable {
 }
 ```
 
+
+## Enum Value Handling
+
+> Note: Database engines treat enum values starting from 1, while C# enums start from 0. We highly encourage to use a `NONE` value as the first enum member, but setting the first C# enum value to 1 works too.
+
+### NONE as First Value
+```csharp
+public enum EnumExample {
+    NONE,
+    [Description("Y")]
+    Y,
+    [Description("NEGATIVE")]
+    N
+}
+```
+
+### Explicit First Value
+```csharp
+public enum EnumExample {
+    [Description("Y")]
+    Y = 1,
+    [Description("NEGATIVE")]
+    N
+}
+```
+
+The `[Description]` attribute maps the C# enum value to its database string representation, as there are many characters not valid for a C# enum value, like the "-" character.
+
 # Table Operations
 
 Although basic, tables can be created using Unleasharp.DB. It even handles some special fields like PostgreSQL Enums, but as stated before, in a very basic way, so use with caution. Unleasharp.DB should not be used to provide a consistent DB structure, we highly recommend to define the database structure first and the table classes afterhand.
@@ -167,9 +195,9 @@ dbConnector.QueryBuilder().Build(query => query.CreateEnumType<EnumExample>()).E
 ## Syntax
 The query syntax is very simple, and should follow the same syntax as building a plan SQL query using any database engine (SELECT, FROM, WHERE...). Depending on the type of query to be performed, the results could either be a boolean (when deleting data), a numeric value (long, integer, to retrieve the ID of the newly created row, or the number of affected rows by a delete query), or a set of rows (when performing a select).
 
-_**Note:** Right now only data retrieval is supported as a result, but more return types will be supported in the future._
-
 However, we need first to learn a few key elements to perform queries using Unleasharp.DB.
+
+> Note: Right now only data retrieval is supported as a result, but more return types will be supported in the future.
 
 ## Query Expressions
 In order to build future-proof queries that rely on class entries instead of strings to define the queries, the usage of Query Expressions is recommended. Query Expressions are used to select a field/property on a query operator, if that field/property gets modified by modifying the Column attribute, the query will automatically get adjusted without the need to change the code. Query Expressions are accepted by the following query operations:
@@ -337,7 +365,7 @@ dbConnector.QueryBuilder().Build(query => query
 ).Execute();
 ```
 
-_**Note:** Don't mix identified rows with identifier-less. If there is a property set as primary key, you can't insert rows in the same batch that have that property set (id = 1) and not set (id = null). Well, you actually can, but engines like PostgreSQL will gracefully fail to do so._
+> Note: Don't mix identified rows with identifier-less. If there is a property set as primary key, you can't insert rows in the same batch that have that property set (id = 1) and not set (id = null). Well, you actually can, but engines like PostgreSQL will gracefully fail to do so.
 
 ```csharp
 dbConnector.QueryBuilder().Build(query => query
